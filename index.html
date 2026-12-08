@@ -174,6 +174,33 @@
       border: 1px solid #f1f5f9;
     }
 
+    .year-filter-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .year-filter-box label {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #475569;
+    }
+
+    .year-filter-box select {
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      color: #1e293b;
+      background-color: #ffffff;
+      cursor: pointer;
+    }
+
     .instructions-card {
       background-color: #eff6ff;
       border: 1px solid #bfdbfe;
@@ -393,13 +420,13 @@
 
       #sidebar {
         width: 100% !important;
-        max-height: 44vh;
+        max-height: 45vh;
         overflow-y: auto;
       }
 
       #map {
         width: 100% !important;
-        height: 56vh !important;
+        height: 55vh !important;
       }
 
       .maplibregl-popup-content {
@@ -448,6 +475,13 @@
               Travaux passés (archives)
             </span>
           </label>
+
+          <div class="year-filter-box">
+            <label for="filter-travaux-annee"><i class="fa-regular fa-calendar"></i> Année :</label>
+            <select id="filter-travaux-annee">
+              <option value="all">Toutes les années</option>
+            </select>
+          </div>
         </div>
 
         <!-- Section Données communales -->
@@ -654,10 +688,30 @@
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 
-    // Met à jour dynamiquement le filtrage des travaux (En cours & à venir vs Passés)
+    // Alimente dynamiquement la liste déroulante des années depuis travaux.geojson
+    function populateYearFilter(geojson) {
+      const select = document.getElementById('filter-travaux-annee');
+      const years = new Set();
+
+      (geojson.features || []).forEach(f => {
+        const p = f.properties || {};
+        if (p.Date_debut && p.Date_debut.length >= 4) years.add(p.Date_debut.slice(0, 4));
+        if (p.Date_fin && p.Date_fin.length >= 4) years.add(p.Date_fin.slice(0, 4));
+      });
+
+      Array.from(years).sort((a, b) => b.localeCompare(a)).forEach(year => {
+        const opt = document.createElement('option');
+        opt.value = year;
+        opt.textContent = year;
+        select.appendChild(opt);
+      });
+    }
+
+    // Met à jour dynamiquement le filtrage des travaux (En cours/à venir + Passés + Année)
     function updateTravauxFilters() {
       const showActifs = document.getElementById('filter-travaux-actifs').checked;
       const showPasses = document.getElementById('filter-travaux-passes').checked;
+      const selectedYear = document.getElementById('filter-travaux-annee').value;
       const today = new Date().toISOString().split('T')[0];
 
       const layers = ['layer-travaux-fill', 'layer-travaux-line', 'layer-travaux-point'];
@@ -669,13 +723,20 @@
 
       layers.forEach(id => map.setLayoutProperty(id, 'visibility', 'visible'));
 
-      let dateFilter;
-      if (showActifs && showPasses) {
-        dateFilter = true; // Tout afficher
-      } else if (showActifs) {
-        dateFilter = ['>=', ['get', 'Date_fin'], today]; // En cours ou à venir
-      } else {
-        dateFilter = ['<', ['get', 'Date_fin'], today];  // Passés uniquement
+      const conditions = [];
+
+      if (showActifs && !showPasses) {
+        conditions.push(['>=', ['get', 'Date_fin'], today]);
+      } else if (!showActifs && showPasses) {
+        conditions.push(['<', ['get', 'Date_fin'], today]);
+      }
+
+      if (selectedYear !== 'all') {
+        conditions.push([
+          'any',
+          ['==', ['slice', ['get', 'Date_debut'], 0, 4], selectedYear],
+          ['==', ['slice', ['get', 'Date_fin'], 0, 4], selectedYear]
+        ]);
       }
 
       const geomFilters = {
@@ -685,11 +746,7 @@
       };
 
       layers.forEach(id => {
-        if (dateFilter === true) {
-          map.setFilter(id, geomFilters[id]);
-        } else {
-          map.setFilter(id, ['all', geomFilters[id], dateFilter]);
-        }
+        map.setFilter(id, ['all', geomFilters[id], ...conditions]);
       });
     }
 
@@ -717,7 +774,14 @@
       });
 
       // 2. Couche Travaux (Polygones, Lignes, Points)
-      map.addSource('src-travaux', { type: 'geojson', data: './travaux.geojson?t=' + Date.now() });
+      const travauxUrl = './travaux.geojson?t=' + Date.now();
+      map.addSource('src-travaux', { type: 'geojson', data: travauxUrl });
+
+      // Chargement parallèle pour remplir le sélecteur d'années
+      fetch(travauxUrl)
+        .then(res => res.ok ? res.json() : { features: [] })
+        .then(data => populateYearFilter(data))
+        .catch(() => {});
 
       // 2a. Polygones (Remplissage)
       map.addLayer({
@@ -772,11 +836,19 @@
         }
       });
 
-      // Appliquer le filtre initial (actifs cochés, passés décochés)
       updateTravauxFilters();
 
       document.getElementById('filter-travaux-actifs').addEventListener('change', updateTravauxFilters);
       document.getElementById('filter-travaux-passes').addEventListener('change', updateTravauxFilters);
+      document.getElementById('filter-travaux-annee').addEventListener('change', (e) => {
+        const year = e.target.value;
+        const currentYear = new Date().getFullYear().toString();
+        // Si l'utilisateur choisit une année passée, coche automatiquement "Travaux passés"
+        if (year !== 'all' && year < currentYear) {
+          document.getElementById('filter-travaux-passes').checked = true;
+        }
+        updateTravauxFilters();
+      });
 
       // 3. Places PMR
       map.addSource('src-pmr', { type: 'geojson', data: './places_pmr.geojson' });
