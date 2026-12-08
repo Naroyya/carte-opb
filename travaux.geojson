@@ -1,4 +1,52 @@
 {
   "type": "FeatureCollection",
-  "features": []
+  "features": [
+    {
+      "id": "d23eea28ce729429ce338750861705eb",
+      "type": "Feature",
+      "properties": {
+        "Adresse": "Rue de la Bussière et chemin des Célestins",
+        "Nature": "Réseaux (Eau, Gaz, Électricité, Fibre)",
+        "Date_debut": "2027-01-04",
+        "Date_fin": "2026-12-25",
+        "Description": "Chaussée rétrécie, trottoir interdit, stationnement interdit",
+        "Lien_PDF": "./arretes/ODP26_M-335_rue_claude_michel_ste_couvrea.pdf"
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              4.797299400043983,
+              45.719258841309994
+            ],
+            [
+              4.795988365410778,
+              45.71932241318149
+            ],
+            [
+              4.795873256565727,
+              45.71890967352172
+            ],
+            [
+              4.795774934939061,
+              45.71892419254695
+            ],
+            [
+              4.795911978782215,
+              45.71939373171972
+            ],
+            [
+              4.79731306070758,
+              45.71932241318149
+            ],
+            [
+              4.797299400043983,
+              45.719258841309994
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    }
+  ]
 }
